@@ -8,6 +8,45 @@
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="error">{{ error }}</div>
     <div v-else>
+      <div v-if="restockingOrders.length > 0" class="card restocking-section">
+        <div class="card-header" style="cursor:pointer" @click="showRestockingSection = !showRestockingSection">
+          <h3 class="card-title">Submitted Restocking Orders ({{ restockingOrders.length }})</h3>
+          <span class="collapse-toggle">{{ showRestockingSection ? '▲' : '▼' }}</span>
+        </div>
+        <div v-show="showRestockingSection">
+          <table class="restocking-table">
+            <thead>
+              <tr>
+                <th>Order Number</th>
+                <th>Submitted</th>
+                <th>Items</th>
+                <th>Total Cost</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="order in restockingOrders" :key="order.id">
+                <td><strong>{{ order.order_number }}</strong></td>
+                <td>{{ formatDate(order.submitted_at) }}</td>
+                <td>
+                  <details class="items-details">
+                    <summary class="items-summary">{{ order.items.length }} items</summary>
+                    <div class="items-dropdown">
+                      <div v-for="item in order.items" :key="item.sku" class="item-entry">
+                        <span class="item-name">{{ item.item_name }} ({{ item.sku }})</span>
+                        <span class="item-meta">Qty: {{ item.quantity }} · Lead time: {{ item.lead_time_days }} days · Est. {{ formatDate(item.estimated_delivery) }}</span>
+                      </div>
+                    </div>
+                  </details>
+                </td>
+                <td><strong>${{ order.total_cost.toLocaleString() }}</strong></td>
+                <td><span class="badge warning">{{ order.status }}</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="stats-grid">
         <div class="stat-card success">
           <div class="stat-label">{{ t('status.delivered') }}</div>
@@ -95,6 +134,8 @@ export default {
     const loading = ref(true)
     const error = ref(null)
     const orders = ref([])
+    const restockingOrders = ref([])
+    const showRestockingSection = ref(true)
 
     // Use shared filters
     const {
@@ -109,7 +150,10 @@ export default {
       try {
         loading.value = true
         const filters = getCurrentFilters()
-        const fetchedOrders = await api.getOrders(filters)
+        const [fetchedOrders, fetchedRestockingOrders] = await Promise.all([
+          api.getOrders(filters),
+          api.getRestockingOrders()
+        ])
 
         // Sort orders by order_date (earliest first)
         orders.value = fetchedOrders.sort((a, b) => {
@@ -117,6 +161,8 @@ export default {
           const dateB = new Date(b.order_date)
           return dateA - dateB
         })
+
+        restockingOrders.value = fetchedRestockingOrders
       } catch (err) {
         error.value = 'Failed to load orders: ' + err.message
       } finally {
@@ -160,6 +206,8 @@ export default {
       loading,
       error,
       orders,
+      restockingOrders,
+      showRestockingSection,
       getOrdersByStatus,
       getOrderStatusClass,
       formatDate,
@@ -275,5 +323,21 @@ export default {
 .item-meta {
   font-size: 0.813rem;
   color: #64748b;
+}
+
+/* Restocking section */
+.restocking-section {
+  margin-bottom: 1.25rem;
+}
+
+.collapse-toggle {
+  font-size: 0.75rem;
+  color: #64748b;
+  user-select: none;
+}
+
+.restocking-table {
+  table-layout: fixed;
+  width: 100%;
 }
 </style>

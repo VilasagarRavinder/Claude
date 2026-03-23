@@ -2,9 +2,26 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
 from pydantic import BaseModel
+from datetime import datetime, timedelta
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
 
 app = FastAPI(title="Factory Inventory Management System")
+
+# In-memory restocking orders (mutable, resets on restart)
+restocking_orders = []
+
+# Unit cost lookup for demand forecast SKUs (not present in inventory data)
+DEMAND_SKU_COSTS = {
+    "WDG-001": 32.50,
+    "BRG-102": 18.75,
+    "GSK-203": 8.20,
+    "MTR-304": 245.00,
+    "FLT-405": 12.40,
+    "VLV-506": 67.80,
+    "PSU-501": 89.50,
+    "SNR-420": 42.00,
+    "CTL-330": 156.00,
+}
 
 # Quarter mapping for date filtering
 QUARTER_MAP = {
@@ -179,6 +196,34 @@ def get_backlog():
         result.append(item_dict)
     return result
 
+@app.post("/api/purchase-orders", response_model=PurchaseOrder)
+def create_purchase_order(request: CreatePurchaseOrderRequest):
+    """Create a new purchase order for a backlog item"""
+    backlog_item = next((item for item in backlog_items if item["id"] == request.backlog_item_id), None)
+    if not backlog_item:
+        raise HTTPException(status_code=404, detail="Backlog item not found")
+    po = {
+        "id": f"PO-{request.backlog_item_id}-{len(purchase_orders) + 1:03d}",
+        "backlog_item_id": request.backlog_item_id,
+        "supplier_name": request.supplier_name,
+        "quantity": request.quantity,
+        "unit_cost": request.unit_cost,
+        "expected_delivery_date": request.expected_delivery_date,
+        "status": "pending",
+        "created_date": "2026-03-23",
+        "notes": request.notes,
+    }
+    purchase_orders.append(po)
+    return po
+
+@app.get("/api/purchase-orders/{backlog_item_id}", response_model=PurchaseOrder)
+def get_purchase_order(backlog_item_id: str):
+    """Get purchase order for a backlog item"""
+    po = next((po for po in purchase_orders if po["backlog_item_id"] == backlog_item_id), None)
+    if not po:
+        raise HTTPException(status_code=404, detail="Purchase order not found")
+    return po
+
 @app.get("/api/dashboard/summary")
 def get_dashboard_summary(
     warehouse: Optional[str] = None,
@@ -303,6 +348,68 @@ def get_monthly_trends():
     result = list(months.values())
     result.sort(key=lambda x: x['month'])
     return result
+
+class RestockingOrderItem(BaseModel):
+    sku: str
+    item_name: str
+    quantity: int
+    unit_cost: float
+    lead_time_days: int
+    estimated_delivery: str
+
+class RestockingOrder(BaseModel):
+    id: str
+    order_number: str
+    submitted_at: str
+    budget: float
+    total_cost: float
+    status: str
+    items: List[RestockingOrderItem]
+
+class CreateRestockingOrderRequest(BaseModel):
+    budget: float
+    items: List[RestockingOrderItem]
+
+
+@app.get("/api/demand/with-costs")
+def get_demand_forecasts_with_costs():
+    """Get demand forecasts enriched with unit costs for restocking calculations."""
+    inventory_by_sku = {item["sku"]: item["unit_cost"] for item in inventory_items}
+    result = []
+    for forecast in demand_forecasts:
+        sku = forecast["item_sku"]
+        unit_cost = (
+            inventory_by_sku.get(sku)
+            or DEMAND_SKU_COSTS.get(sku)
+            or 50.00
+        )
+        result.append({**forecast, "unit_cost": unit_cost})
+    return result
+
+
+@app.get("/api/restocking-orders", response_model=List[RestockingOrder])
+def get_restocking_orders():
+    """Get all submitted restocking orders."""
+    return restocking_orders
+
+
+@app.post("/api/restocking-orders", response_model=RestockingOrder)
+def create_restocking_order(request: CreateRestockingOrderRequest):
+    """Submit a new restocking order."""
+    total_cost = sum(item.unit_cost * item.quantity for item in request.items)
+    now = datetime.utcnow()
+    order = {
+        "id": str(len(restocking_orders) + 1),
+        "order_number": f"RST-{len(restocking_orders) + 1:04d}",
+        "submitted_at": now.isoformat(),
+        "budget": request.budget,
+        "total_cost": round(total_cost, 2),
+        "status": "Pending",
+        "items": [item.model_dump() for item in request.items],
+    }
+    restocking_orders.append(order)
+    return order
+
 
 if __name__ == "__main__":
     import uvicorn

@@ -102,5 +102,31 @@ export const api = {
   async getPurchaseOrderByBacklogItem(backlogItemId) {
     const response = await axios.get(`${API_BASE_URL}/purchase-orders/${backlogItemId}`)
     return response.data
-  }
+  },
+
+  async getDemandForecastsWithCosts() {
+    const response = await axios.get(`${API_BASE_URL}/demand/with-costs`)
+    return response.data
+  },
+
+  async getRestockingOrders() {
+    const response = await axios.get(`${API_BASE_URL}/restocking-orders`)
+    return response.data
+  },
+
+  async createRestockingOrder(orderData) {
+    const response = await axios.post(`${API_BASE_URL}/restocking-orders`, orderData)
+    return response.data
+  },
+
+async   getInventorySummary(   warehouseFilter,categoryFilter   ){
+const params=new URLSearchParams()
+      if(warehouseFilter&&warehouseFilter!=='all'){params.append('warehouse',warehouseFilter)}
+  if(   categoryFilter &&categoryFilter!=='all'   ){
+params.append('category',   categoryFilter)
+}
+    const response=await axios.get(`${API_BASE_URL}/inventory?`+params.toString())
+const items=response.data
+    return{total:items.length,   totalValue:items.reduce((sum,i)=>sum+   (i.quantity_on_hand*i.unit_cost),0),lowStock:items.filter(i=>i.quantity_on_hand<=i.reorder_point).length}
+}
 }

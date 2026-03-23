@@ -6,6 +6,7 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    restocking: '再入荷',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
@@ -309,6 +310,49 @@ export default {
     english: 'English',
     japanese: '日本語',
     selectLanguage: '言語を選択'
+  },
+
+  // Restocking
+  restocking: {
+    title: '再入荷',
+    description: '利用可能な予算を設定し、需要予測に基づいて再入荷注文を行います',
+    budgetLabel: '利用可能な予算',
+    recommendations: '推奨品目',
+    recommendationsDesc: '需要トレンドで優先順位付け — 増加傾向を優先、次に安定、減少の順。注文に含める品目を選択してください。',
+    placeOrder: '再入荷注文を発注',
+    orderPlaced: '再入荷注文が正常に発注されました。',
+    noItems: '現在の予算内に収まる品目がありません。予算を増やしてください。',
+    budgetUsed: '使用予算',
+    remainingBudget: '残余予算',
+    totalCost: '合計費用',
+    itemsSelected: '{count}品目選択中',
+    selectAll: 'すべて選択',
+    clearAll: 'すべてクリア',
+    table: {
+      sku: 'SKU',
+      itemName: '品目名',
+      trend: 'トレンド',
+      currentDemand: '現在',
+      forecastedDemand: '予測',
+      quantity: '再入荷数',
+      unitCost: '単価',
+      totalCost: '合計費用',
+      leadTime: 'リードタイム',
+      estDelivery: '配達予定日'
+    },
+    submittedOrders: {
+      title: '発注済み再入荷注文',
+      orderNumber: '注文番号',
+      submittedAt: '発注日時',
+      budget: '予算',
+      totalCost: '合計費用',
+      status: 'ステータス',
+      items: '品目',
+      leadTime: 'リードタイム',
+      estDelivery: '配達予定日',
+      days: '日',
+      noOrders: 'まだ再入荷注文はありません。'
+    }
   },
 
   // Common
